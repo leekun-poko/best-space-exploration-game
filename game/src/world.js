@@ -75,5 +75,18 @@ export function buildWorld(seed) {
     { x: 2100, y: 300, radius: 380, hue: 'rgba(150, 90, 255,' },
     { x: 1500, y: 1300, radius: 300, hue: 'rgba(60, 220, 200,' },
   ];
-  return { sites, storms, stars, nebulae, seed };
+  // Foreground depth: drifting rocks between the stars and the worlds, and
+  // a fine dust that hangs in front of everything, faintly lit.
+  const rocks = [];
+  for (let i = 0; i < 26; i += 1) {
+    const verts = [];
+    const n = 7 + Math.floor(next() * 3);
+    for (let v = 0; v < n; v += 1) verts.push(range(next, 0.62, 1));
+    rocks.push({ x: next() * WORLD.width, y: next() * WORLD.height, r: range(next, 9, 30), rot: range(next, 0, Math.PI * 2), verts });
+  }
+  const dust = [];
+  for (let i = 0; i < 130; i += 1) {
+    dust.push({ x: next() * WORLD.width, y: next() * WORLD.height, r: range(next, 0.8, 2.2), a: range(next, 0.04, 0.13) });
+  }
+  return { sites, storms, stars, nebulae, rocks, dust, seed };
 }

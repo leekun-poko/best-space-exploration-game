@@ -117,6 +117,50 @@ const SITE_COLOURS = {
   nebula: ['#ffb08a', '#c94f38', '#ffe3a3'],
 };
 
+// A soft-edged blob: a radial gradient in an ellipse's own space, so the
+// colour melts into whatever is under it instead of ending at a hard
+// vector edge. Surface texture is built from these, layered.
+function softBlob(ctx, x, y, rx, ry, rot, rgb, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(rx, ry);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, `rgba(${rgb},${alpha})`);
+  g.addColorStop(0.65, `rgba(${rgb},${(alpha * 0.55).toFixed(3)})`);
+  g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// A drifting foreground rock: an irregular polygon lit from the upper
+// left, with one soft crater, so the starfield has something in front of
+// it and behind the worlds.
+function drawRock(ctx, rock) {
+  const { x, y, r, rot, verts } = rock;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  const g = ctx.createLinearGradient(-r * 0.6, -r * 0.6, r * 0.5, r * 0.7);
+  g.addColorStop(0, '#9aa3b8');
+  g.addColorStop(0.5, '#5d6579');
+  g.addColorStop(1, '#333a4d');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  verts.forEach((v, i) => {
+    const a = (i / verts.length) * Math.PI * 2;
+    const px = Math.cos(a) * r * v;
+    const py = Math.sin(a) * r * v;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(10,14,28,0.6)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.restore();
+  softBlob(ctx, x - r * 0.15, y + r * 0.1, r * 0.34, r * 0.26, rot, '20,24,40', 0.35);
+  softBlob(ctx, x - r * 0.3, y - r * 0.35, r * 0.4, r * 0.3, rot, '255,255,255', 0.10);
+}
+
 // A small deterministic random per site, so each world's surface detail is
 // stable from frame to frame and differs from its neighbours.
 function siteRand(site) {
@@ -148,48 +192,40 @@ function drawPlanet(ctx, site, t, cam, hidePlateRect) {
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   ctx.save();
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
-  // Gentle mottling on every world, so no surface is one flat colour.
-  for (let i = 0; i < 22; i += 1) {
+  // Gentle mottling on every world, laid down as soft gradient blobs so
+  // the tones melt into each other and no surface is one flat colour.
+  for (let i = 0; i < 26; i += 1) {
     const a = rand() * Math.PI * 2;
-    const d = rand() * r * 0.82;
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.06)';
-    ctx.beginPath();
-    ctx.ellipse(x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.08 + rand() * 0.16), r * (0.05 + rand() * 0.1), a, 0, Math.PI * 2);
-    ctx.fill();
+    const d = rand() * r * 0.8;
+    const dark = rand() > 0.45;
+    softBlob(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.14 + rand() * 0.24), r * (0.1 + rand() * 0.16), a, dark ? '8,14,30' : '255,255,255', dark ? 0.10 : 0.08);
   }
   ctx.fillStyle = 'rgba(0,0,0,0.16)';
   if (site.kind === SITE_KINDS.LUSH) {
-    // Continents: clusters of overlapping land blobs, darker than the sea
-    // of green around them, with meadow highlights and a polar cap.
+    // Continents: clusters of soft land masses melting into the sea-green,
+    // with meadow light on top, a soft polar cap, and cloud banks drawn as
+    // long soft streaks drifting over everything.
     for (let c = 0; c < 4; c += 1) {
-      const cx = x + (rand() - 0.5) * r * 1.1;
-      const cy = y + (rand() - 0.5) * r * 1.1;
-      ctx.fillStyle = 'rgba(16,84,44,0.5)';
-      for (let b = 0; b < 4; b += 1) {
-        ctx.beginPath();
-        ctx.ellipse(cx + (rand() - 0.5) * r * 0.4, cy + (rand() - 0.5) * r * 0.4, r * (0.16 + rand() * 0.2), r * (0.1 + rand() * 0.14), rand() * 3, 0, Math.PI * 2);
-        ctx.fill();
+      const cx = x + (rand() - 0.5) * r * 1.05;
+      const cy = y + (rand() - 0.5) * r * 1.05;
+      for (let b = 0; b < 5; b += 1) {
+        softBlob(ctx, cx + (rand() - 0.5) * r * 0.45, cy + (rand() - 0.5) * r * 0.45, r * (0.2 + rand() * 0.22), r * (0.13 + rand() * 0.15), rand() * 3, '14,74,38', 0.34);
       }
-      ctx.fillStyle = 'rgba(190,240,170,0.28)';
-      ctx.beginPath(); ctx.ellipse(cx, cy, r * 0.16, r * 0.09, 0.4, 0, Math.PI * 2); ctx.fill();
+      softBlob(ctx, cx, cy, r * 0.2, r * 0.11, 0.4, '196,242,178', 0.30);
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.beginPath(); ctx.ellipse(x, y - r * 0.78, r * 0.52, r * 0.2, 0, 0, Math.PI * 2); ctx.fill();
-    // Cloud swirls drifting over the surface.
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = r * 0.07; ctx.lineCap = 'round';
-    for (let i = 0; i < 3; i += 1) {
-      const cy = y + (rand() - 0.5) * r * 1.2;
-      ctx.beginPath(); ctx.ellipse(x + (rand() - 0.5) * r * 0.4, cy, r * (0.4 + rand() * 0.3), r * 0.13, -0.15, 0.3, 2.4); ctx.stroke();
+    softBlob(ctx, x, y - r * 0.8, r * 0.55, r * 0.22, 0, '255,255,255', 0.8);
+    for (let i = 0; i < 4; i += 1) {
+      softBlob(ctx, x + (rand() - 0.5) * r * 0.7, y + (rand() - 0.5) * r * 1.15, r * (0.42 + rand() * 0.3), r * 0.085, -0.15, '255,255,255', 0.34);
     }
-    ctx.lineCap = 'butt';
   } else if (site.kind === SITE_KINDS.VOLCANIC) {
-    // Basalt fields, then glowing cracks that branch like lightning frozen
+    // Basalt fields as soft dark ground, with heat glowing up through it
+    // in soft pools, then glowing cracks that branch like lightning frozen
     // in the crust, with ember pools where they meet.
-    ctx.fillStyle = 'rgba(70,20,8,0.55)';
-    for (let i = 0; i < 5; i += 1) {
-      ctx.beginPath();
-      ctx.ellipse(x + (rand() - 0.5) * r * 1.3, y + (rand() - 0.5) * r * 1.3, r * (0.16 + rand() * 0.2), r * (0.1 + rand() * 0.14), rand() * 3, 0, Math.PI * 2);
-      ctx.fill();
+    for (let i = 0; i < 6; i += 1) {
+      softBlob(ctx, x + (rand() - 0.5) * r * 1.25, y + (rand() - 0.5) * r * 1.25, r * (0.2 + rand() * 0.22), r * (0.13 + rand() * 0.15), rand() * 3, '52,14,4', 0.5);
+    }
+    for (let i = 0; i < 4; i += 1) {
+      softBlob(ctx, x + (rand() - 0.5) * r * 1.1, y + (rand() - 0.5) * r * 1.1, r * (0.14 + rand() * 0.16), r * (0.09 + rand() * 0.1), rand() * 3, '255,110,40', 0.30);
     }
     ctx.save();
     ctx.shadowColor = '#ff7b33';
@@ -216,10 +252,13 @@ function drawPlanet(ctx, site, t, cam, hidePlateRect) {
       ctx.beginPath(); ctx.arc(x + (rand() - 0.5) * r * 1.5, y + (rand() - 0.5) * r * 1.5, 2.2, 0, Math.PI * 2); ctx.fill();
     }
   } else if (site.kind === SITE_KINDS.FROZEN) {
-    // Ice cap, cracked ice lines and a hard specular streak.
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.beginPath(); ctx.ellipse(x, y - r * 0.74, r * 0.55, r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(x - r * 0.1, y + r * 0.8, r * 0.4, r * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+    // Ice caps with soft edges, blue shadow fields, cracked ice lines and
+    // a hard specular streak.
+    softBlob(ctx, x, y - r * 0.76, r * 0.58, r * 0.24, 0, '255,255,255', 0.85);
+    softBlob(ctx, x - r * 0.1, y + r * 0.8, r * 0.42, r * 0.16, 0, '255,255,255', 0.6);
+    for (let i = 0; i < 4; i += 1) {
+      softBlob(ctx, x + (rand() - 0.5) * r * 1.2, y + (rand() - 0.5) * r * 1.1, r * (0.16 + rand() * 0.18), r * (0.1 + rand() * 0.12), rand() * 3, '70,120,190', 0.30);
+    }
     ctx.strokeStyle = 'rgba(230,245,255,0.65)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
     for (let c = 0; c < 5; c += 1) {
       let px = x + (rand() - 0.5) * r * 1.4;
@@ -240,12 +279,12 @@ function drawPlanet(ctx, site, t, cam, hidePlateRect) {
       ctx.fill();
     }
   } else if (site.kind === SITE_KINDS.OCEAN) {
-    // Deep patches, wave bands and sun glitter on the water.
-    ctx.fillStyle = 'rgba(10,50,120,0.4)';
-    for (let i = 0; i < 4; i += 1) {
-      ctx.beginPath();
-      ctx.ellipse(x + (rand() - 0.5) * r * 1.2, y + (rand() - 0.5) * r * 1.2, r * (0.2 + rand() * 0.2), r * 0.12, rand() * 3, 0, Math.PI * 2);
-      ctx.fill();
+    // Deep patches as soft water masses, wave bands and sun glitter.
+    for (let i = 0; i < 5; i += 1) {
+      softBlob(ctx, x + (rand() - 0.5) * r * 1.15, y + (rand() - 0.5) * r * 1.15, r * (0.22 + rand() * 0.22), r * (0.13 + rand() * 0.12), rand() * 3, '8,44,110', 0.42);
+    }
+    for (let i = 0; i < 3; i += 1) {
+      softBlob(ctx, x + (rand() - 0.5) * r * 1.1, y + (rand() - 0.5) * r * 1.1, r * (0.16 + rand() * 0.16), r * 0.1, rand() * 3, '140,220,255', 0.22);
     }
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
     for (let i = -1; i <= 1; i += 1) {
@@ -257,19 +296,19 @@ function drawPlanet(ctx, site, t, cam, hidePlateRect) {
       ctx.beginPath(); ctx.arc(x - r * 0.4 + rand() * r * 0.7, y - r * 0.5 + rand() * r * 0.8, 1.6, 0, Math.PI * 2); ctx.fill();
     }
   } else if (site.kind === SITE_KINDS.CRYSTAL) {
-    // Crystal shards with two-tone facets, and sparkle points.
-    for (let i = 0; i < 6; i += 1) {
-      const a = (i / 6) * Math.PI * 2 + site.wobble;
-      const bx = x + Math.cos(a) * r * 0.38;
-      const by = y + Math.sin(a) * r * 0.38;
-      const tx = x + Math.cos(a) * r * 1.02;
-      const ty = y + Math.sin(a) * r * 1.02;
-      const px = Math.cos(a + 0.5) * r * 0.16;
-      const py = Math.sin(a + 0.5) * r * 0.16;
-      ctx.fillStyle = 'rgba(230,251,255,0.85)';
-      ctx.beginPath(); ctx.moveTo(bx + px, by + py); ctx.lineTo(tx, ty); ctx.lineTo(bx - px * 0.4, by - py * 0.4); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(90,190,230,0.75)';
-      ctx.beginPath(); ctx.moveTo(bx - px, by - py); ctx.lineTo(tx, ty); ctx.lineTo(bx + px * 0.4, by + py * 0.4); ctx.closePath(); ctx.fill();
+    // A crystal world: a glowing heart, then long soft crystal veins
+    // radiating through the sphere — each vein is a stretched soft blob
+    // with a brighter core line, so the light feels grown, not pasted on.
+    softBlob(ctx, x, y, r * 0.62, r * 0.62, 0, '190,245,255', 0.35);
+    for (let i = 0; i < 7; i += 1) {
+      const a = (i / 7) * Math.PI * 2 + site.wobble;
+      const mx = x + Math.cos(a) * r * 0.52;
+      const my = y + Math.sin(a) * r * 0.52;
+      softBlob(ctx, mx, my, r * 0.5, r * 0.085, a, '165,238,255', 0.55);
+      softBlob(ctx, mx, my, r * 0.42, r * 0.035, a, '255,255,255', 0.5);
+    }
+    for (let i = 0; i < 5; i += 1) {
+      softBlob(ctx, x + (rand() - 0.5) * r * 1.2, y + (rand() - 0.5) * r * 1.2, r * (0.1 + rand() * 0.14), r * (0.07 + rand() * 0.09), rand() * 3, '40,130,190', 0.30);
     }
     ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.6;
     for (let i = 0; i < 3; i += 1) {
@@ -293,6 +332,9 @@ function drawPlanet(ctx, site, t, cam, hidePlateRect) {
       ctx.beginPath(); ctx.ellipse(x, y, r * (0.45 + i * 0.22), r * (0.2 + i * 0.1), -0.5 + i * 0.3, 0.4, 2.6); ctx.stroke();
     }
     ctx.lineCap = 'butt';
+    for (let i = 0; i < 4; i += 1) {
+      softBlob(ctx, x + (rand() - 0.5) * r * 1.3, y + (rand() - 0.5) * r * 1.3, r * (0.16 + rand() * 0.2), r * (0.1 + rand() * 0.12), rand() * 3, '120,40,20', 0.28);
+    }
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.beginPath(); ctx.arc(x - r * 0.2, y - r * 0.15, 5, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(x + r * 0.3, y + r * 0.25, 4, 0, Math.PI * 2); ctx.fill();
@@ -300,8 +342,11 @@ function drawPlanet(ctx, site, t, cam, hidePlateRect) {
     ctx.beginPath(); ctx.arc(x - r * 0.45, y + r * 0.35, 2.8, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(x + r * 0.5, y - r * 0.3, 2.6, 0, Math.PI * 2); ctx.fill();
   } else if (site.kind === SITE_KINDS.RUIN) {
-    // A melted city: block silhouettes along the lower half, lit windows,
-    // and a glassy sheen running diagonally over everything.
+    // A melted city: soft ash fields first, then block silhouettes along
+    // the lower half, lit windows, and a glassy sheen over everything.
+    for (let i = 0; i < 4; i += 1) {
+      softBlob(ctx, x + (rand() - 0.5) * r * 1.2, y + (rand() - 0.5) * r * 1.1, r * (0.18 + rand() * 0.2), r * (0.11 + rand() * 0.12), rand() * 3, '96,40,20', 0.35);
+    }
     ctx.fillStyle = 'rgba(90,35,18,0.55)';
     for (let i = 0; i < 7; i += 1) {
       const bw = r * (0.14 + rand() * 0.12);
@@ -321,7 +366,10 @@ function drawPlanet(ctx, site, t, cam, hidePlateRect) {
     ctx.lineTo(x - r * 0.95, y + r);
     ctx.closePath(); ctx.fill();
   } else if (site.kind === SITE_KINDS.RING) {
-    // The station's hull band and its lit windows, across the middle.
+    // Soft shading fields on the station's face, then the hull band and
+    // its lit windows, across the middle.
+    softBlob(ctx, x - r * 0.3, y - r * 0.35, r * 0.5, r * 0.34, 0.3, '240,235,255', 0.20);
+    softBlob(ctx, x + r * 0.35, y + r * 0.4, r * 0.5, r * 0.34, 0.3, '16,10,44', 0.30);
     ctx.fillStyle = 'rgba(40,28,90,0.5)';
     ctx.fillRect(x - r, y - r * 0.16, r * 2, r * 0.32);
     ctx.fillStyle = 'rgba(255,240,200,0.9)';
@@ -336,6 +384,9 @@ function drawPlanet(ctx, site, t, cam, hidePlateRect) {
     ctx.fillStyle = 'rgba(12,6,34,0.35)';
     ctx.beginPath(); ctx.ellipse(x + r * 0.08, y + r * 0.3, r * 1.05, r * 0.2, -0.32, 0, Math.PI * 2); ctx.fill();
   }
+  // Atmosphere: one soft haze of the world's own light colour over the
+  // lit side, so every surface treatment sits under the same air.
+  softBlob(ctx, x - r * 0.25, y - r * 0.3, r * 0.85, r * 0.8, 0, '255,255,255', 0.07);
   // Terminator: the night side falls away toward the lower right, and a
   // soft specular bloom sits where the light lands.
   const shade = ctx.createRadialGradient(x + r * 0.55, y + r * 0.62, r * 0.2, x + r * 0.55, y + r * 0.62, r * 1.75);
@@ -397,9 +448,9 @@ function drawPlanet(ctx, site, t, cam, hidePlateRect) {
     && plateScreenY < hidePlateRect.y + hidePlateRect.h
     && plateScreenY + 28 > hidePlateRect.y;
   if (!underPanel) {
-    ctx.fillStyle = site.scanned ? 'rgba(24,80,48,0.92)' : 'rgb(10,16,38)';
+    ctx.fillStyle = site.scanned ? 'rgba(24,80,48,0.92)' : 'rgb(17,26,56)';
     roundRect(ctx, plateX - w / 2, y + r + 10, w, 28, 8); ctx.fill();
-    ctx.strokeStyle = 'rgba(120,180,255,0.4)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(150,200,255,0.65)'; ctx.lineWidth = 1;
     roundRect(ctx, plateX - w / 2, y + r + 10, w, 28, 8); ctx.stroke();
     ctx.fillStyle = PALETTE.text;
     ctx.fillText(label, plateX, y + r + 30);
@@ -484,6 +535,30 @@ function drawShip(ctx, ship, t) {
   ctx.beginPath(); ctx.moveTo(-10, -3.4); ctx.lineTo(-10, 3.4); ctx.stroke();
   ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.6;
   ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-6, 0); ctx.stroke();
+  // A bright ridge line along the spine, rivets along the panel seam, a
+  // hatched airlock outline, and an engine block at the tail — the small
+  // machined details that make the hull read as metal, not paper.
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(22, -1.2); ctx.lineTo(-4, -1.2); ctx.stroke();
+  ctx.fillStyle = 'rgba(24,36,66,0.55)';
+  for (let i = 0; i < 4; i += 1) {
+    ctx.beginPath(); ctx.arc(-1 - i * 3.4, -5.5, 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-1 - i * 3.4, 5.5, 0.55, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(24,36,66,0.45)'; ctx.lineWidth = 0.8;
+  ctx.strokeRect(-9.5, -2.6, 5.5, 5.2);
+  ctx.fillStyle = '#3d4c66';
+  ctx.beginPath();
+  ctx.moveTo(-13, -3.4); ctx.lineTo(-16.5, -2.2); ctx.lineTo(-16.5, 2.2); ctx.lineTo(-13, 3.4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#8fd8ff';
+  ctx.beginPath(); ctx.arc(-15.6, 0, 1.1, 0, Math.PI * 2); ctx.fill();
+  // Belly shadow: a soft dark wash along the lower hull.
+  const belly = ctx.createLinearGradient(0, 2, 0, 13);
+  belly.addColorStop(0, 'rgba(20,30,58,0)');
+  belly.addColorStop(1, 'rgba(20,30,58,0.35)');
+  ctx.fillStyle = belly;
+  ctx.beginPath();
+  ctx.moveTo(25, 0); ctx.lineTo(-8, 8); ctx.lineTo(-19, 21); ctx.lineTo(-13, 3); ctx.closePath(); ctx.fill();
   // Glass canopy with a specular dot.
   const glass = ctx.createLinearGradient(2, -4, 12, 4);
   glass.addColorStop(0, '#cfeeff');
@@ -555,6 +630,7 @@ export function createRenderer(canvas) {
         ctx.stroke();
       }
     }
+    for (const rock of run.world.rocks) drawRock(ctx, rock);
     for (const storm of run.world.storms) {
       const grad = ctx.createRadialGradient(storm.x, storm.y, 10, storm.x, storm.y, storm.radius);
       grad.addColorStop(0, 'rgba(255,90,120,0.30)');
@@ -591,6 +667,12 @@ export function createRenderer(canvas) {
       }
     }
     drawShip(ctx, run.ship, t);
+    // Foreground dust: faint lit motes hanging in front of everything,
+    // so the eye gets a near layer as well as the far stars.
+    for (const mote of run.world.dust) {
+      ctx.fillStyle = `rgba(200,220,255,${mote.a.toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(mote.x, mote.y, mote.r, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
     return cam;
   }
