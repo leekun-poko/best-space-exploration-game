@@ -15,15 +15,94 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r);
 }
 
-function bar(ctx, x, y, w, h, frac, colour, label, value) {
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  roundRect(ctx, x, y, w, h, 6); ctx.fill();
-  ctx.fillStyle = colour;
-  if (frac > 0.01) { roundRect(ctx, x, y, Math.max(10, w * Math.min(1, frac)), h, 6); ctx.fill(); }
-  ctx.fillStyle = PALETTE.text;
+// A game-style meter: a chamfered double frame, a segmented gradient fill
+// with a glossy top, and a warning state — under a quarter full the meter
+// shifts red and its frame pulses. The label and value stay plain and
+// readable above it.
+function bar(ctx, x, y, w, h, frac, colours, label, value, t) {
+  const f = Math.max(0, Math.min(1, frac));
+  const low = f <= 0.25;
+  const [top, mid, bot] = low ? ['#ffc9ba', '#ff7a5c', '#bf2a18'] : colours;
+  ctx.fillStyle = low ? PALETTE.danger : PALETTE.text;
   ctx.font = `700 15px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.fillText(`${label} ${value}`, x + 2, y - 6);
+  const cut = 5;
+  const framePath = (inset) => {
+    const a = x + inset;
+    const b = y + inset;
+    const cw = w - inset * 2;
+    const ch = h - inset * 2;
+    const c = Math.max(2, cut - inset);
+    ctx.beginPath();
+    ctx.moveTo(a + c, b);
+    ctx.lineTo(a + cw - c, b);
+    ctx.lineTo(a + cw, b + c);
+    ctx.lineTo(a + cw, b + ch - c);
+    ctx.lineTo(a + cw - c, b + ch);
+    ctx.lineTo(a + c, b + ch);
+    ctx.lineTo(a, b + ch - c);
+    ctx.lineTo(a, b + c);
+    ctx.closePath();
+  };
+  ctx.save();
+  if (low && f > 0) {
+    ctx.shadowColor = 'rgba(255,80,60,0.9)';
+    ctx.shadowBlur = 9 + Math.sin(t * 6) * 4;
+  }
+  ctx.fillStyle = 'rgba(6,10,24,0.92)';
+  framePath(0); ctx.fill();
+  ctx.strokeStyle = low ? `rgba(255,110,90,${(0.65 + 0.35 * Math.sin(t * 6)).toFixed(3)})` : 'rgba(160,190,235,0.55)';
+  ctx.lineWidth = 2;
+  framePath(0); ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,0.13)';
+  ctx.lineWidth = 1;
+  framePath(2.5); ctx.stroke();
+  // The track's segment ticks, faint where the meter is empty.
+  const ix = x + 4;
+  const iy = y + 4;
+  const iw = w - 8;
+  const ih = h - 8;
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 1; i < 10; i += 1) {
+    const sx = ix + (iw * i) / 10;
+    ctx.moveTo(sx, iy);
+    ctx.lineTo(sx, iy + ih);
+  }
+  ctx.stroke();
+  if (f > 0.01) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(ix, iy, iw * f, ih); ctx.clip();
+    const grad = ctx.createLinearGradient(0, iy, 0, iy + ih);
+    grad.addColorStop(0, top);
+    grad.addColorStop(0.45, mid);
+    grad.addColorStop(1, bot);
+    ctx.fillStyle = grad;
+    ctx.fillRect(ix, iy, iw, ih);
+    // Gloss: a bright sheen across the top of the fill.
+    const gloss = ctx.createLinearGradient(0, iy, 0, iy + ih * 0.62);
+    gloss.addColorStop(0, 'rgba(255,255,255,0.42)');
+    gloss.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gloss;
+    ctx.fillRect(ix, iy, iw, ih * 0.62);
+    // Segment dividers cut into the fill.
+    ctx.strokeStyle = 'rgba(6,10,24,0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 1; i < 10; i += 1) {
+      const sx = ix + (iw * i) / 10;
+      ctx.moveTo(sx, iy);
+      ctx.lineTo(sx, iy + ih);
+    }
+    ctx.stroke();
+    ctx.restore();
+    // The bright leading edge of the fill.
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillRect(ix + iw * f - 1.5, iy, 2, ih);
+  }
 }
 
 const SITE_COLOURS = {
@@ -516,13 +595,13 @@ export function createRenderer(canvas) {
     return cam;
   }
 
-  function drawHud(run) {
+  function drawHud(run, t) {
     ctx.fillStyle = PALETTE.panel;
     roundRect(ctx, 14, 12, 700, 74, 12); ctx.fill();
     ctx.strokeStyle = PALETTE.panelEdge; ctx.lineWidth = 2;
     roundRect(ctx, 14, 12, 700, 74, 12); ctx.stroke();
-    bar(ctx, 30, 48, 190, 16, run.fuel / 100, PALETTE.fuel, 'FUEL', `${Math.max(0, Math.round(run.fuel))}`);
-    bar(ctx, 240, 48, 190, 16, run.hull / 100, PALETTE.hull, 'HULL', `${Math.max(0, Math.round(run.hull))}%`);
+    bar(ctx, 30, 47, 190, 18, run.fuel / 100, ['#ffdca3', PALETTE.fuel, '#cf7422'], 'FUEL', `${Math.max(0, Math.round(run.fuel))}`, t);
+    bar(ctx, 240, 47, 190, 18, run.hull / 100, ['#cdf8d2', PALETTE.hull, '#2f9e50'], 'HULL', `${Math.max(0, Math.round(run.hull))}%`, t);
     ctx.fillStyle = PALETTE.data;
     ctx.font = `800 24px ${FONT}`; ctx.textAlign = 'left';
     ctx.fillText(`DATA ${run.data}`, 452, 44);
@@ -654,7 +733,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = PALETTE.accent;
     ctx.font = `800 25px ${FONT}`;
     ctx.fillText('Press ENTER or click to launch', 446, 340);
-    drawHud(run);
+    drawHud(run, t);
   }
 
   function drawOver(run, t) {
@@ -693,7 +772,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = PALETTE.accent;
     ctx.font = `800 24px ${FONT}`;
     ctx.fillText('Press ENTER to survey again', 446, y + 16);
-    drawHud(run);
+    drawHud(run, t);
   }
 
   return {
@@ -702,7 +781,7 @@ export function createRenderer(canvas) {
       else if (screen === SCREEN_OVER) drawOver(run, t);
       else {
         drawWorld(run, t);
-        drawHud(run);
+        drawHud(run, t);
       }
     },
   };
