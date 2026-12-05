@@ -60,6 +60,28 @@ export function stageShot(name, run, effects) {
     run.foundFlash = Math.max(run.foundFlash, 3);
     return { screen: SCREEN_PLAY };
   }
+  if (name === 'voyage') {
+    // A different region, late in the run: five sites already in the log, the
+    // ship crossing the red nebula toward the Ember Nursery with a storm on
+    // the chart nearby — a scene the cover and the survey shot never show.
+    for (let chunk = 0; chunk < 130 && run.found < 5 && !run.over; chunk += 1) {
+      runScene(run, 1, effects);
+    }
+    const ship = run.ship;
+    ship.x = 2560;
+    ship.y = 1870;
+    ship.vx = 120;
+    ship.vy = 60;
+    ship.angle = Math.atan2(2290 - ship.y, 3380 - ship.x);
+    ship.thrusting = true;
+    ship.trail = [];
+    for (let i = 0; i < 22; i += 1) {
+      ship.trail.push({ x: ship.x - Math.cos(ship.angle) * i * 7, y: ship.y - Math.sin(ship.angle) * i * 7, life: 0.9 - i * 0.03 });
+    }
+    run.scanSite = null;
+    run.foundFlash = 0;
+    return { screen: SCREEN_PLAY };
+  }
   if (name === 'end') {
     runScene(run, 400, effects);
     if (!run.over) {
