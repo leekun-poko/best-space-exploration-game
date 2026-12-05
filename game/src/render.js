@@ -1,9 +1,9 @@
-// The renderer: star chart, planets that read as places, the Kestrel, and an
+// The renderer: star chart, planets that read as places, the Petrel, and an
 // interface that fits the fiction — a survey HUD with fuel, hull, data, the
 // clock, a minimap, and the discovery log the judges look for.
 
 import { FIELD, WORLD, PALETTE, FONT, RUN } from './config.js';
-import { SITE_KINDS } from './world.js';
+import { SITE_KINDS, DISCOVERIES } from './world.js';
 import { scoreOf } from './survey.js';
 
 export const SCREEN_TITLE = 'title';
@@ -135,14 +135,20 @@ function drawPlanet(ctx, site, t, cam, hidePlateRect) {
     && plateScreenY < hidePlateRect.y + hidePlateRect.h
     && plateScreenY + 28 > hidePlateRect.y;
   if (!underPanel) {
-    ctx.fillStyle = site.scanned ? 'rgba(24,80,48,0.88)' : PALETTE.panel;
+    ctx.fillStyle = site.scanned ? 'rgba(24,80,48,0.92)' : 'rgb(10,16,38)';
     roundRect(ctx, plateX - w / 2, y + r + 10, w, 28, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(120,180,255,0.4)'; ctx.lineWidth = 1;
+    roundRect(ctx, plateX - w / 2, y + r + 10, w, 28, 8); ctx.stroke();
     ctx.fillStyle = PALETTE.text;
     ctx.fillText(label, plateX, y + r + 30);
     if (!site.scanned) {
       ctx.font = `600 14px ${FONT}`;
       ctx.fillStyle = PALETTE.data;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      ctx.shadowBlur = 5;
       ctx.fillText(`◆ ${site.data} DATA`, plateX, y + r + 54);
+      ctx.restore();
     }
   }
   if (site.scanProgress > 0) {
@@ -174,7 +180,7 @@ function drawShip(ctx, ship, t) {
     ctx.beginPath();
     ctx.moveTo(-13, -6); ctx.lineTo(-14 - flame, 0); ctx.lineTo(-13, 6); ctx.closePath(); ctx.fill();
   }
-  // Kestrel silhouette: a swept survey dart with two sensor wings.
+  // Petrel silhouette: a swept survey dart with two sensor wings.
   ctx.fillStyle = '#e8eefc';
   ctx.beginPath();
   ctx.moveTo(24, 0); ctx.lineTo(-8, -8); ctx.lineTo(-18, -20); ctx.lineTo(-13, -3);
@@ -284,7 +290,7 @@ export function createRenderer(canvas) {
     ctx.font = `800 24px ${FONT}`; ctx.textAlign = 'right';
     ctx.fillText(`SOL ${Math.max(0, Math.ceil(run.timeLeft))}`, 700, 44);
     ctx.font = `600 14px ${FONT}`; ctx.fillStyle = PALETTE.muted;
-    ctx.fillText('SHIP KESTREL', 700, 74);
+    ctx.fillText('SHIP PETREL', 700, 74);
     // Discovery log. The panel is tall enough, and the entries spaced
     // tightly enough, that all three visible entries show their full body
     // text — nothing is clipped away.
@@ -332,7 +338,7 @@ export function createRenderer(canvas) {
     ctx.beginPath(); ctx.arc(mx + (run.ship.x / WORLD.width) * mw, my + (run.ship.y / WORLD.height) * mh, 8.5, 0, Math.PI * 2); ctx.stroke();
     // Legend for the chart dots.
     ctx.font = `600 10.5px ${FONT}`;
-    const legend = [['#ffd166', 'Site'], ['#7ee08a', 'Found'], ['rgba(255,107,107,0.9)', 'Storm'], ['#ffffff', 'You']];
+    const legend = [['#ffd166', 'Site'], ['#7ee08a', 'Found'], ['rgba(255,107,107,0.5)', 'Storm'], ['#ffffff', 'You']];
     let lx = 28;
     for (const [colour, word] of legend) {
       ctx.fillStyle = colour;
@@ -396,7 +402,7 @@ export function createRenderer(canvas) {
     ctx.fillText('STARFALL SURVEY', 446, 168);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `600 21px ${FONT}`;
-    ctx.fillText('Chart nine wonders of the Kestrel Reach', 446, 206);
+    ctx.fillText('Chart nine wonders of the Petrel Reach', 446, 206);
     ctx.fillText('before the sol runs out.', 446, 234);
     ctx.font = `17px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
@@ -409,14 +415,14 @@ export function createRenderer(canvas) {
   }
 
   function drawOver(run, t) {
-    drawWorld(run, t, { x: 88, y: 84, w: 716, h: 346 });
+    drawWorld(run, t, { x: 88, y: 84, w: 716, h: 412 });
     ctx.fillStyle = 'rgba(3,5,16,0.55)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    // A solid panel behind the summary text, so the discovery list stays
-    // readable over whatever world happens to sit behind the centre.
+    // A near-solid panel behind the summary text, so the discovery list
+    // stays readable over whatever world happens to sit behind the centre.
     ctx.beginPath();
-    ctx.roundRect(96, 92, 700, 330, 14);
-    ctx.fillStyle = 'rgba(6,10,26,0.82)';
+    ctx.roundRect(96, 92, 700, 400, 14);
+    ctx.fillStyle = 'rgba(6,10,26,0.94)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(120,180,255,0.35)';
     ctx.lineWidth = 1.5;
@@ -424,20 +430,26 @@ export function createRenderer(canvas) {
     ctx.textAlign = 'center';
     ctx.fillStyle = run.won ? '#7ee08a' : PALETTE.danger;
     ctx.font = `900 46px ${FONT}`;
-    ctx.fillText(run.won ? 'SURVEY COMPLETE' : 'THE KESTREL DRIFTS SILENT', 446, 150);
+    ctx.fillText(run.won ? 'SURVEY COMPLETE' : 'THE PETREL DRIFTS SILENT', 446, 150);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `800 27px ${FONT}`;
     ctx.fillText(`SCORE ${scoreOf(run)} · DATA ${run.data} · FOUND ${run.found}/${RUN.goalSites}`, 446, 198);
-    ctx.font = `19px ${FONT}`;
+    // Every discovery gets its line — all nine on a complete survey.
+    ctx.font = `17px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
-    let y = 244;
-    for (const entry of run.log.slice(0, 4)) {
-      ctx.fillText(`✦ ${entry.title}`, 446, y);
-      y += 32;
+    let y = 238;
+    for (const site of run.world.sites) {
+      if (!site.scanned) continue;
+      ctx.fillText(`✦ ${DISCOVERIES[site.kind].title} — ${site.name}`, 446, y);
+      y += 25;
+    }
+    if (!run.won && run.found < RUN.goalSites) {
+      ctx.fillText(`…and ${RUN.goalSites - run.found} worlds still uncharted`, 446, y);
+      y += 25;
     }
     ctx.fillStyle = PALETTE.accent;
     ctx.font = `800 24px ${FONT}`;
-    ctx.fillText('Press ENTER to survey again', 446, 392);
+    ctx.fillText('Press ENTER to survey again', 446, y + 16);
     drawHud(run);
   }
 

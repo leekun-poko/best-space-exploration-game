@@ -1,4 +1,4 @@
-// The survey ship Kestrel: thrust, drift and fuel. Movement is Newtonian on
+// The survey ship Petrel: thrust, drift and fuel. Movement is Newtonian on
 // purpose — the ship keeps its velocity, so a good pilot plans the burn and
 // lets the drift carry the survey, which is where the fuel decisions live.
 
