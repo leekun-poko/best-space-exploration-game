@@ -55,7 +55,7 @@ if (shot) {
     while (acc >= STEP) {
       acc -= STEP;
       if (screen === SCREEN_TITLE) {
-        if (input.start) { input.start = false; reset(); }
+        if (input.start) { input.start = false; reset(); audio.pad(); }
       } else if (screen === SCREEN_OVER) {
         if (input.start) { input.start = false; screen = SCREEN_TITLE; }
       } else {

@@ -31,8 +31,8 @@ const SITE_TABLE = [
 ];
 
 // What a completed scan finds. `effect` is read by the survey rules:
-// fuel+ refills the tank, warp opens the Lantern shortcut, chart reveals
-// every remaining site, shield hardens the hull against storms.
+// fuel+ refills the tank, warp opens the Lantern lane, data+ pays bonus
+// data, shield hardens the hull against storms.
 export const DISCOVERIES = {
   lush: { title: 'Breath of Verdance', body: 'Forests under pearl cloud. The air samples read clean: this world could hold a colony.', effect: 'data' },
   volcanic: { title: 'Fuel of Cindervault', body: 'The lava rivers carry burnable crystal. Scoops full: the tank breathes again.', effect: 'fuel+' },

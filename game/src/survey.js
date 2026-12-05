@@ -1,6 +1,6 @@
 // The survey rules: the run state, scanning, discovery effects, storms and
-// the clock. A discovery is never just points — fuel, a warp lane, a chart
-// reveal and a hardened hull each change what the next move should be.
+// the clock. A discovery is never just points — fuel, a warp lane and a
+// hardened hull each change what the next move should be.
 
 import { RUN, SHIP } from './config.js';
 import { DISCOVERIES } from './world.js';
@@ -20,7 +20,6 @@ export function createRun(world) {
     timeLeft: RUN.sols,
     shielded: false,
     warpKnown: false,
-    chartKnown: false,
     log: [{ title: 'Survey begins', body: 'Nine sites on the chart. Bring back what they hold.' }],
     lastFound: null,
     foundFlash: 0,
@@ -93,10 +92,10 @@ export function stepSurvey(run, dt, scanning) {
   } else if (target) {
     target.scanProgress = Math.max(0, target.scanProgress - dt * 0.5);
   }
-  // Warp: a charted Lantern lane lets the ship jump home-ward (to the chart
-  // centre) for a flat fuel cost, which rewrites the endgame route.
+  // Warp: with a charted Lantern lane, a ship that runs dry drifts slowly
+  // home-ward along the lane (toward the chart centre) instead of stranding
+  // where it stopped — a softer endgame, earned by the Lantern discovery.
   if (run.warpKnown && run.fuel <= 0.5 && run.found < RUN.goalSites) {
-    // Out of fuel with a known lane: drift home on the lane, slowly.
     run.ship.x += (1800 - run.ship.x) * dt * 0.4;
     run.ship.y += (1250 - run.ship.y) * dt * 0.4;
   }

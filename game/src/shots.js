@@ -1,7 +1,10 @@
-// Screenshot scenes behind ?shot=start|play|end. Each scene steers the real
-// ship with a simple pilot — aim at the nearest unscanned site, burn, drift,
-// then hold scan range — so every frame is a real moment of the real game,
-// and the same seed always gives the same frame.
+// Screenshot scenes behind ?shot=start|play|voyage|end. The play scene
+// steers the real ship with a simple pilot — aim at the nearest unscanned
+// site, burn, drift, then hold scan range. The start, voyage and end scenes
+// set the run's state directly (the pilot flies the voyage part-way first),
+// and every scene is then drawn by the game's own rendering code, so each
+// frame is a real render of the real game, and the same seed always gives
+// the same frame.
 
 import { STEP } from './config.js';
 import { stepShip } from './ship.js';
@@ -62,17 +65,17 @@ export function stageShot(name, run, effects) {
   }
   if (name === 'voyage') {
     // A different region, late in the run: five sites already in the log, the
-    // ship crossing the red nebula toward the Ember Nursery with a storm on
-    // the chart nearby — a scene the cover and the survey shot never show.
+    // ship crossing toward the Ember Nursery in the red-gold nebula — a scene
+    // the cover and the survey shot never show.
     for (let chunk = 0; chunk < 130 && run.found < 5 && !run.over; chunk += 1) {
       runScene(run, 1, effects);
     }
     const ship = run.ship;
-    ship.x = 2560;
-    ship.y = 1870;
+    ship.x = 2700;
+    ship.y = 2000;
     ship.vx = 120;
     ship.vy = 60;
-    ship.angle = Math.atan2(2290 - ship.y, 3380 - ship.x);
+    ship.angle = Math.atan2(2080 - ship.y, 2920 - ship.x);
     ship.thrusting = true;
     ship.trail = [];
     for (let i = 0; i < 22; i += 1) {

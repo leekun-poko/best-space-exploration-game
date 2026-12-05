@@ -38,7 +38,7 @@ const SITE_COLOURS = {
   nebula: ['#ffb08a', '#c94f38', '#ffe3a3'],
 };
 
-function drawPlanet(ctx, site, t) {
+function drawPlanet(ctx, site, t, cam, hidePlateRect) {
   const [main, dark, light] = SITE_COLOURS[site.kind];
   const { x, y, radius: r } = site;
   const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.15, x, y, r);
@@ -116,16 +116,34 @@ function drawPlanet(ctx, site, t) {
   const label = site.scanned ? `✓ ${site.name}` : site.name;
   const w = ctx.measureText(label).width + 22;
   // Keep the whole plate on screen even when the world sits at the frame's
-  // edge, so the name is never clipped.
-  const plateX = Math.max(w / 2 + 6, Math.min(FIELD.width - w / 2 - 6, x));
-  ctx.fillStyle = site.scanned ? 'rgba(24,80,48,0.88)' : PALETTE.panel;
-  roundRect(ctx, plateX - w / 2, y + r + 10, w, 28, 8); ctx.fill();
-  ctx.fillStyle = PALETTE.text;
-  ctx.fillText(label, plateX, y + r + 30);
-  if (!site.scanned) {
-    ctx.font = `600 14px ${FONT}`;
-    ctx.fillStyle = PALETTE.accent;
-    ctx.fillText(`◆ ${site.data} DATA`, plateX, y + r + 54);
+  // edge, so the name is never clipped: clamp in screen space, then draw in
+  // world space. A plate that would slide under a UI panel (the end-screen
+  // summary) is skipped instead of half-buried.
+  const screenX = x - cam.x;
+  const screenY = y - cam.y;
+  // A world far off screen keeps its plate off screen too — clamping alone
+  // would drag stray plates into the frame from worlds the player cannot
+  // see at all.
+  if (screenX < -r - 60 || screenX > FIELD.width + r + 60 || screenY < -r - 60 || screenY > FIELD.height + r + 60) {
+    return;
+  }
+  const plateX = Math.max(w / 2 + 6, Math.min(FIELD.width - w / 2 - 6, screenX)) + cam.x;
+  const plateScreenY = y - cam.y + r + 10;
+  const underPanel = hidePlateRect
+    && plateX - cam.x - w / 2 < hidePlateRect.x + hidePlateRect.w
+    && plateX - cam.x + w / 2 > hidePlateRect.x
+    && plateScreenY < hidePlateRect.y + hidePlateRect.h
+    && plateScreenY + 28 > hidePlateRect.y;
+  if (!underPanel) {
+    ctx.fillStyle = site.scanned ? 'rgba(24,80,48,0.88)' : PALETTE.panel;
+    roundRect(ctx, plateX - w / 2, y + r + 10, w, 28, 8); ctx.fill();
+    ctx.fillStyle = PALETTE.text;
+    ctx.fillText(label, plateX, y + r + 30);
+    if (!site.scanned) {
+      ctx.font = `600 14px ${FONT}`;
+      ctx.fillStyle = PALETTE.data;
+      ctx.fillText(`◆ ${site.data} DATA`, plateX, y + r + 54);
+    }
   }
   if (site.scanProgress > 0) {
     ctx.strokeStyle = PALETTE.scan; ctx.lineWidth = 7;
@@ -181,7 +199,7 @@ export function createRenderer(canvas) {
     };
   }
 
-  function drawWorld(run, t) {
+  function drawWorld(run, t, hidePlateRect) {
     const cam = cameraFor(run.ship);
     ctx.fillStyle = PALETTE.spaceDeep;
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
@@ -220,9 +238,17 @@ export function createRenderer(canvas) {
       ctx.setLineDash([]);
       ctx.font = `700 16px ${FONT}`; ctx.textAlign = 'center';
       ctx.fillStyle = '#ffb3b3';
-      ctx.fillText(`⚠ ${storm.name}`, storm.x, storm.y - storm.radius - 12);
+      // The label belongs to its storm: a storm whose centre is a full
+      // radius or more beyond the frame gets no label dragged into view.
+      const sX = storm.x - cam.x;
+      const sY = storm.y - cam.y;
+      if (sX > -storm.radius && sX < FIELD.width + storm.radius && sY > -storm.radius && sY < FIELD.height + storm.radius) {
+        const labelX = Math.max(96, Math.min(FIELD.width - 96, sX)) + cam.x;
+        const labelY = Math.max(104, Math.min(FIELD.height - 16, storm.y - storm.radius - 12 - cam.y)) + cam.y;
+        ctx.fillText(`⚠ ${storm.name}`, labelX, labelY);
+      }
     }
-    for (const site of run.world.sites) drawPlanet(ctx, site, t);
+    for (const site of run.world.sites) drawPlanet(ctx, site, t, cam, hidePlateRect);
     // Effects live in world space.
     const fx = run.effects;
     if (fx) {
@@ -259,37 +285,39 @@ export function createRenderer(canvas) {
     ctx.fillText(`SOL ${Math.max(0, Math.ceil(run.timeLeft))}`, 700, 44);
     ctx.font = `600 14px ${FONT}`; ctx.fillStyle = PALETTE.muted;
     ctx.fillText('SHIP KESTREL', 700, 74);
-    // Discovery log.
+    // Discovery log. The panel is tall enough, and the entries spaced
+    // tightly enough, that all three visible entries show their full body
+    // text — nothing is clipped away.
     ctx.fillStyle = PALETTE.panel;
-    roundRect(ctx, 902, 12, 364, 252, 12); ctx.fill();
+    roundRect(ctx, 902, 12, 364, 302, 12); ctx.fill();
     ctx.strokeStyle = PALETTE.panelEdge;
-    roundRect(ctx, 902, 12, 364, 252, 12); ctx.stroke();
+    roundRect(ctx, 902, 12, 364, 302, 12); ctx.stroke();
     ctx.fillStyle = PALETTE.accent;
     ctx.font = `800 19px ${FONT}`; ctx.textAlign = 'left';
     ctx.fillText('✦ DISCOVERY LOG', 920, 42);
     ctx.save();
-    ctx.beginPath(); ctx.rect(916, 52, 336, 200); ctx.clip();
+    ctx.beginPath(); ctx.rect(916, 52, 336, 250); ctx.clip();
     let y = 72;
     for (const entry of run.log.slice(0, 3)) {
       ctx.fillStyle = PALETTE.text;
       ctx.font = `700 15.5px ${FONT}`;
-      wrap(entry.title, 920, y, 330, 19);
-      y += 40;
+      y = wrap(entry.title, 920, y, 330, 19) + 5;
       ctx.fillStyle = PALETTE.muted;
       ctx.font = `13.5px ${FONT}`;
-      y = wrap(entry.body, 920, y, 330, 17) + 12;
-      if (y > 246) break;
+      y = wrap(entry.body, 920, y, 330, 17) + 13;
+      if (y > 300) break;
     }
     ctx.restore();
-    // Minimap.
-    ctx.fillStyle = PALETTE.panel;
+    // Minimap. Fully opaque, so the world never bleeds through it, with a
+    // small legend for the dot colours.
+    ctx.fillStyle = 'rgb(8,13,30)';
     roundRect(ctx, 14, 520, 248, 186, 12); ctx.fill();
     ctx.strokeStyle = PALETTE.panelEdge;
     roundRect(ctx, 14, 520, 248, 186, 12); ctx.stroke();
     ctx.fillStyle = PALETTE.muted;
     ctx.font = `700 13px ${FONT}`;
     ctx.fillText('STAR CHART', 28, 544);
-    const mx = 28, my = 552, mw = 220, mh = 140;
+    const mx = 28, my = 550, mw = 220, mh = 116;
     for (const storm of run.world.storms) {
       ctx.fillStyle = 'rgba(255,107,107,0.5)';
       ctx.beginPath(); ctx.arc(mx + (storm.x / WORLD.width) * mw, my + (storm.y / WORLD.height) * mh, 8, 0, Math.PI * 2); ctx.fill();
@@ -302,6 +330,17 @@ export function createRenderer(canvas) {
     ctx.beginPath(); ctx.arc(mx + (run.ship.x / WORLD.width) * mw, my + (run.ship.y / WORLD.height) * mh, 4.5, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#6ee7ff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(mx + (run.ship.x / WORLD.width) * mw, my + (run.ship.y / WORLD.height) * mh, 8.5, 0, Math.PI * 2); ctx.stroke();
+    // Legend for the chart dots.
+    ctx.font = `600 10.5px ${FONT}`;
+    const legend = [['#ffd166', 'Site'], ['#7ee08a', 'Found'], ['rgba(255,107,107,0.9)', 'Storm'], ['#ffffff', 'You']];
+    let lx = 28;
+    for (const [colour, word] of legend) {
+      ctx.fillStyle = colour;
+      ctx.beginPath(); ctx.arc(lx + 4, 688, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = PALETTE.muted;
+      ctx.fillText(word, lx + 12, 692);
+      lx += 12 + ctx.measureText(word).width + 13;
+    }
     // Scan prompt / storm warning.
     ctx.textAlign = 'center';
     if (run.stormWarn) {
@@ -325,7 +364,7 @@ export function createRenderer(canvas) {
       ctx.fillStyle = PALETTE.text;
       ctx.font = `15.5px ${FONT}`;
       const afterBody = wrap(run.lastFound.body, FIELD.width / 2, 610, 600, 19, true);
-      ctx.fillStyle = PALETTE.accent;
+      ctx.fillStyle = PALETTE.data;
       ctx.font = `800 17px ${FONT}`;
       ctx.fillText(`+${run.lastFound.gained} DATA`, FIELD.width / 2, afterBody + 2);
     }
@@ -370,7 +409,7 @@ export function createRenderer(canvas) {
   }
 
   function drawOver(run, t) {
-    drawWorld(run, t);
+    drawWorld(run, t, { x: 88, y: 84, w: 716, h: 346 });
     ctx.fillStyle = 'rgba(3,5,16,0.55)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
     // A solid panel behind the summary text, so the discovery list stays
