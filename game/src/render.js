@@ -115,14 +115,17 @@ function drawPlanet(ctx, site, t) {
   ctx.textAlign = 'center';
   const label = site.scanned ? `✓ ${site.name}` : site.name;
   const w = ctx.measureText(label).width + 22;
+  // Keep the whole plate on screen even when the world sits at the frame's
+  // edge, so the name is never clipped.
+  const plateX = Math.max(w / 2 + 6, Math.min(FIELD.width - w / 2 - 6, x));
   ctx.fillStyle = site.scanned ? 'rgba(24,80,48,0.88)' : PALETTE.panel;
-  roundRect(ctx, x - w / 2, y + r + 10, w, 28, 8); ctx.fill();
+  roundRect(ctx, plateX - w / 2, y + r + 10, w, 28, 8); ctx.fill();
   ctx.fillStyle = PALETTE.text;
-  ctx.fillText(label, x, y + r + 30);
+  ctx.fillText(label, plateX, y + r + 30);
   if (!site.scanned) {
     ctx.font = `600 14px ${FONT}`;
     ctx.fillStyle = PALETTE.accent;
-    ctx.fillText(`◆ ${site.data} DATA`, x, y + r + 54);
+    ctx.fillText(`◆ ${site.data} DATA`, plateX, y + r + 54);
   }
   if (site.scanProgress > 0) {
     ctx.strokeStyle = PALETTE.scan; ctx.lineWidth = 7;
@@ -370,6 +373,15 @@ export function createRenderer(canvas) {
     drawWorld(run, t);
     ctx.fillStyle = 'rgba(3,5,16,0.55)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    // A solid panel behind the summary text, so the discovery list stays
+    // readable over whatever world happens to sit behind the centre.
+    ctx.beginPath();
+    ctx.roundRect(96, 92, 700, 330, 14);
+    ctx.fillStyle = 'rgba(6,10,26,0.82)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,180,255,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     ctx.textAlign = 'center';
     ctx.fillStyle = run.won ? '#7ee08a' : PALETTE.danger;
     ctx.font = `900 46px ${FONT}`;
@@ -386,7 +398,7 @@ export function createRenderer(canvas) {
     }
     ctx.fillStyle = PALETTE.accent;
     ctx.font = `800 24px ${FONT}`;
-    ctx.fillText('Press ENTER to survey again', 446, y + 22);
+    ctx.fillText('Press ENTER to survey again', 446, 392);
     drawHud(run);
   }
 

@@ -94,12 +94,14 @@ export function stageShot(name, run, effects) {
     run.foundFlash = 0;
     return { screen: SCREEN_OVER };
   }
-  // start: a living chart with nothing found yet — the ship on approach to
-  // its first world, engine lit, trail behind it, the log still empty.
+  // start: a living chart with nothing found yet — the ship low in the
+  // frame, climbing toward the Singing Field, engine lit, trail behind it,
+  // the log still empty. The spot is chosen so the ship, its trail and the
+  // planet all stay clear of the title text block in the upper left.
   const ship = run.ship;
   ship.x = 620;
-  ship.y = 250;
-  ship.angle = Math.atan2(520 - ship.y, 620 - ship.x);
+  ship.y = 2320;
+  ship.angle = Math.atan2(2050 - ship.y, 1180 - ship.x);
   ship.thrusting = true;
   for (let i = 0; i < 22; i += 1) {
     ship.trail.push({ x: ship.x - Math.cos(ship.angle) * i * 7, y: ship.y - Math.sin(ship.angle) * i * 7, life: 0.9 - i * 0.03 });
