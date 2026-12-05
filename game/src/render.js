@@ -352,7 +352,7 @@ function drawShip(ctx, ship, t) {
   }
   ctx.translate(ship.x, ship.y);
   ctx.rotate(ship.angle);
-  ctx.scale(1.55, 1.55);
+  ctx.scale(1.72, 1.72);
   if (ship.thrusting) {
     // Engine flame: a glowing teardrop with a white-hot core, flickering,
     // plus a soft bloom and a few sparks thrown off behind.
@@ -383,9 +383,10 @@ function drawShip(ctx, ship, t) {
   // bright spine, darker belly — with panel lines, a glass canopy and
   // shaded sensor wings, so it reads as a machine and not a paper shape.
   const hull = ctx.createLinearGradient(0, -14, 0, 14);
-  hull.addColorStop(0, '#f4f8ff');
-  hull.addColorStop(0.45, '#cfdcf2');
-  hull.addColorStop(1, '#8498bd');
+  hull.addColorStop(0, '#f7faff');
+  hull.addColorStop(0.4, '#c3d2ec');
+  hull.addColorStop(0.75, '#7e93b8');
+  hull.addColorStop(1, '#5d7194');
   ctx.fillStyle = hull;
   ctx.beginPath();
   ctx.moveTo(25, 0); ctx.lineTo(-8, -8); ctx.lineTo(-19, -21); ctx.lineTo(-13, -3);
@@ -664,7 +665,7 @@ export function createRenderer(canvas) {
     // stays readable over whatever world happens to sit behind the centre.
     ctx.beginPath();
     ctx.roundRect(96, 92, 700, 400, 14);
-    ctx.fillStyle = 'rgba(6,10,26,0.94)';
+    ctx.fillStyle = 'rgb(6,10,26)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(120,180,255,0.35)';
     ctx.lineWidth = 1.5;
