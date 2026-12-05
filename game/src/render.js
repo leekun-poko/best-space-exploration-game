@@ -142,6 +142,7 @@ function drawShip(ctx, ship, t) {
   }
   ctx.translate(ship.x, ship.y);
   ctx.rotate(ship.angle);
+  ctx.scale(1.4, 1.4);
   if (ship.thrusting) {
     const flame = 20 + Math.sin(t * 42) * 6;
     const grad = ctx.createLinearGradient(-14, 0, -14 - flame, 0);
@@ -183,9 +184,19 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
     ctx.save();
     ctx.translate(-cam.x, -cam.y);
+    // Faint chart grid: this is a survey chart, and the grid makes empty
+    // space read as measured space instead of nothing.
+    ctx.strokeStyle = 'rgba(110,140,220,0.08)';
+    ctx.lineWidth = 1.5;
+    for (let gx = 0; gx <= WORLD.width; gx += 300) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, WORLD.height); ctx.stroke();
+    }
+    for (let gy = 0; gy <= WORLD.height; gy += 300) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(WORLD.width, gy); ctx.stroke();
+    }
     for (const neb of run.world.nebulae) {
       const grad = ctx.createRadialGradient(neb.x, neb.y, 10, neb.x, neb.y, neb.radius);
-      grad.addColorStop(0, `${neb.hue}0.30)`);
+      grad.addColorStop(0, `${neb.hue}0.42)`);
       grad.addColorStop(1, `${neb.hue}0)`);
       ctx.fillStyle = grad;
       ctx.fillRect(neb.x - neb.radius, neb.y - neb.radius, neb.radius * 2, neb.radius * 2);

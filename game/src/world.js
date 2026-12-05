@@ -19,15 +19,15 @@ export const SITE_KINDS = {
 
 // kind, name, x, y, radius, data value, one-line promise shown before a visit
 const SITE_TABLE = [
-  [SITE_KINDS.LUSH, 'Verdance', 620, 520, 64, 30, 'A green world breathing under pearl clouds'],
-  [SITE_KINDS.VOLCANIC, 'Cindervault', 1420, 340, 56, 25, 'A cracked world with rivers of light'],
-  [SITE_KINDS.RING, 'The Hollow Choir', 2280, 480, 70, 40, 'A ring station that still sings to no one'],
-  [SITE_KINDS.FROZEN, 'Pale Shepherd', 3080, 360, 60, 30, 'An ice giant watched by seven small moons'],
-  [SITE_KINDS.OCEAN, 'Morrow Deep', 760, 1420, 66, 35, 'An ocean world with no shore anywhere'],
-  [SITE_KINDS.BEACON, 'The First Lantern', 1800, 1250, 34, 20, 'An ancient beacon, lit before any living map'],
-  [SITE_KINDS.RUIN, 'Glass Ruins of Aro', 2620, 1480, 58, 45, 'A city melted into glass, still holding its shape'],
-  [SITE_KINDS.CRYSTAL, 'The Singing Field', 1180, 2050, 62, 35, 'Crystals that hum when starlight crosses them'],
-  [SITE_KINDS.NEBULA, 'Ember Nursery', 2920, 2080, 84, 50, 'A nursery of new stars inside a red-gold nebula'],
+  [SITE_KINDS.LUSH, 'Verdance', 620, 520, 92, 30, 'A green world breathing under pearl clouds'],
+  [SITE_KINDS.VOLCANIC, 'Cindervault', 1420, 340, 82, 25, 'A cracked world with rivers of light'],
+  [SITE_KINDS.RING, 'The Hollow Choir', 2280, 480, 96, 40, 'A ring station that still sings to no one'],
+  [SITE_KINDS.FROZEN, 'Pale Shepherd', 3080, 360, 88, 30, 'An ice giant watched by seven small moons'],
+  [SITE_KINDS.OCEAN, 'Morrow Deep', 760, 1420, 94, 35, 'An ocean world with no shore anywhere'],
+  [SITE_KINDS.BEACON, 'The First Lantern', 1800, 1250, 48, 20, 'An ancient beacon, lit before any living map'],
+  [SITE_KINDS.RUIN, 'Glass Ruins of Aro', 2620, 1480, 84, 45, 'A city melted into glass, still holding its shape'],
+  [SITE_KINDS.CRYSTAL, 'The Singing Field', 1180, 2050, 90, 35, 'Crystals that hum when starlight crosses them'],
+  [SITE_KINDS.NEBULA, 'Ember Nursery', 2920, 2080, 118, 50, 'A nursery of new stars inside a red-gold nebula'],
 ];
 
 // What a completed scan finds. `effect` is read by the survey rules:
@@ -66,8 +66,8 @@ export function buildWorld(seed) {
     { x: 2050, y: 1880, radius: 200, name: 'Ashen Veil' },
   ];
   const stars = [];
-  for (let i = 0; i < 420; i += 1) {
-    stars.push({ x: next() * WORLD.width, y: next() * WORLD.height, r: range(next, 0.6, 2.2), tw: range(next, 0, Math.PI * 2) });
+  for (let i = 0; i < 950; i += 1) {
+    stars.push({ x: next() * WORLD.width, y: next() * WORLD.height, r: range(next, 0.6, 2.6), tw: range(next, 0, Math.PI * 2) });
   }
   const nebulae = [
     { x: 2920, y: 2080, radius: 420, hue: 'rgba(255, 120, 80,' },
